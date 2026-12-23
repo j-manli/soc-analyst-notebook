@@ -97,7 +97,26 @@ Alternative `where` lines you can swap in:
 ```kql
 // Purpose: Shows Windows security events so I can confirm the event type, host, account, logon method, source IP/workstation, result, and any related process or service context.
 ```
+## Pass-the-Hash (PtH)
 
+Hunt for Windows Security Event ID `4624` with:
+
+- `LogonType == 9` (NewCredentials)
+- `LogonProcessName == "seclogo"`
+
+Mimikatz's `sekurlsa::pth` can generate this event pattern, but so can legitimate use of `runas /netonly`.
+
+Correlate with process creation, command-line activity, and subsequent logons to rule out false positives.  
+```kql
+SecurityEvent | where TimeGenerated > ago(30d) 
+| where EventID == 4624 and LogonType == 9 
+| where LogonProcessName =~ "seclogo" 
+| summarize Count = count(),
+     Hosts = make_set(Computer, 100)
+     by TargetDomainName, TargetUserName,
+        SubjectDomainName, SubjectUserName 
+| order by Count desc
+```
 ---
 
 ## Key fields
